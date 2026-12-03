@@ -42,6 +42,9 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 .targetHint{min-height:1.4em}
 .targetHint.hit{color:var(--accent);font-weight:670}
 .wideHint{margin-top:6px}
+.layoutTools{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.layoutTools button{min-height:34px;padding:5px 9px;font-size:12px}
+.flipView{display:none}
 .tools{margin-top:10px}
 .start{display:block;width:100%;margin-top:10px;background:#9ce4b3;color:#10251a;border-color:#9ce4b3}
 #message{margin:9px 0 0;color:var(--muted);font-size:13px;min-height:1.4em}
@@ -57,11 +60,44 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
  #anglePanel.longMode .targetControls{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:10px}
  #anglePanel.longMode .targetHint{margin:0}
 }
+/* Rotate only the web interface when the browser viewport stays portrait.
+   Never rotate the physical sensor axes or require OS auto-rotate. */
+@media(orientation:portrait){
+ body.rotateAngle{overflow:hidden;padding:0}
+ body.rotateAngle main{
+   position:fixed;top:0;left:100vw;width:100vh;width:100dvh;height:100vw;
+   max-width:none;overflow:auto;overscroll-behavior:contain;
+   transform-origin:top left;transform:rotate(90deg);
+   padding:9px 14px;display:grid;
+   grid-template-columns:minmax(114px,22%) minmax(0,1fr);
+   grid-auto-rows:min-content;align-content:start;gap:6px 10px;
+ }
+ body.rotateAngle.flipAngle main{left:0;top:100vh;top:100dvh;transform:rotate(-90deg)}
+ body.rotateAngle header{grid-column:1/-1;grid-row:1}
+ body.rotateAngle .tabs{grid-column:1;grid-row:2;grid-template-columns:1fr;margin:0;gap:4px}
+ body.rotateAngle #anglePanel{grid-column:2;grid-row:2/span 4;min-width:0;padding:8px 10px}
+ body.rotateAngle .tools{grid-column:1;grid-row:3;margin:0;gap:4px}
+ body.rotateAngle #startBtn{grid-column:1;grid-row:4;margin:0}
+ body.rotateAngle #message{grid-column:1;grid-row:5;margin:0;font-size:11px}
+ body.rotateAngle .angleVisual{display:grid;grid-template-columns:1.15fr minmax(75px,.85fr);align-items:center;column-gap:7px}
+ body.rotateAngle #anglePanel svg{width:100%;height:auto;max-height:105px;margin:0}
+ body.rotateAngle .angleValue{font-size:clamp(27px,9vw,43px)}
+ body.rotateAngle .angleLabel{margin-top:2px;font-size:11px}
+ body.rotateAngle .choices button{min-height:36px;padding:6px}
+ body.rotateAngle .note{font-size:12px;margin-top:4px}
+ body.rotateAngle .targetControls{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);align-items:center;gap:7px;margin-top:6px;padding-top:6px}
+ body.rotateAngle .targetHint{margin:0}
+ body.rotateAngle .targetRow{gap:4px}
+ body.rotateAngle .targetRow input{padding:7px}
+ body.rotateAngle .targetRow button{padding:6px;font-size:12px;min-height:38px}
+ body.rotateAngle .flipView{display:inline-block}
+ body.rotateAngle .wideHint{display:none}
+}
 </style>
 </head>
 <body>
 <main>
-<header><h1 class="brand">ANGLE METER <span class="version">v2.1</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
+<header><h1 class="brand">ANGLE METER <span class="version">v2.2</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
 <nav class="tabs" aria-label="측정 모드">
 <button id="levelBtn" type="button" class="selected" aria-pressed="true">수평계</button>
 <button id="angleBtn" type="button" aria-pressed="false">각도기</button>
@@ -99,10 +135,14 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 </div>
 </div>
 <p class="note" id="edgeNote">폰의 긴 변을 잴 면에 대세요. 화면 위쪽 끝이 들리면 +예요.</p>
-<p class="note wideHint" id="wideHint">폰을 가로로 돌리면 그림과 숫자가 나란히 보여요.</p>
+<p class="note wideHint" id="wideHint">긴 변에서는 자동 회전 없이도 가로 UI를 쓸 수 있어요.</p>
+<div class="layoutTools" id="layoutTools">
+ <button id="rotateView" type="button" aria-pressed="true">가로 UI 끄기</button>
+ <button id="flipView" class="flipView" type="button">180° 뒤집기</button>
+</div>
 <div class="targetControls">
  <div><label for="targetAngle">목표 각도 (°)</label>
-  <div class="targetRow"><input id="targetAngle" type="number" min="-180" max="180" step="0.1" inputmode="decimal" placeholder="예: 30"><button id="targetBtn" type="button" aria-pressed="false">알림 켜기</button></div>
+  <div class="targetRow"><input id="targetAngle" type="number" min="0" max="180" step="0.1" inputmode="decimal" placeholder="예: 30"><button id="targetBtn" type="button" aria-pressed="false">알림 켜기</button></div>
  </div>
  <p class="note targetHint" id="targetHint" role="status">목표 각도를 입력하고 알림 켜기를 누르세요.</p>
 </div>
@@ -130,7 +170,9 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
   let levelZero = null, angleZero = { x: null, y: null }, last = 0;
   let clock = 0;
   let targetAngle = null, targetHit = false, audioContext = null;
-  let lastToneAt = -Infinity;
+  let nextToneTime = 0;
+  let wideView = true, flipView = false;
+  const enterBand = 1, exitBand = 1.5;
   const setText = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
   function status(text, good = false) {
     if ($('sensorStatus').textContent !== text) setText('sensorStatus', text);
@@ -149,9 +191,10 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
     setText('targetHint', message);
     $('targetHint').classList.toggle('hit', reached);
   }
-  function resetTargetBand() {
+  const targetLabel = () => targetAngle.toFixed(1) + '°';
+  function resetTargetBand(left = false) {
     targetHit = false;
-    if (targetAngle !== null) targetStatus('목표 ' + fmt(targetAngle) + ' · 표시 각도 기준 ±1°');
+    if (targetAngle !== null) targetStatus((left ? '범위 벗어남 · ' : '') + '목표 ' + targetLabel() + ' · 절대값 기준');
   }
   function stopTarget(message = '목표 각도를 입력하고 알림 켜기를 누르세요.') {
     targetAngle = null;
@@ -160,12 +203,13 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
     setText('targetBtn', '알림 켜기');
     targetStatus(message);
   }
-  function tone() {
-    if (audioContext?.state !== 'running' || Date.now() - lastToneAt < 300) return false;
+  function tone(entering) {
+    if (audioContext?.state !== 'running') return false;
     try {
-      const t = audioContext.currentTime, osc = audioContext.createOscillator(), gain = audioContext.createGain();
+      const t = Math.max(audioContext.currentTime, Math.min(nextToneTime, audioContext.currentTime + .12));
+      const osc = audioContext.createOscillator(), gain = audioContext.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, t);
+      osc.frequency.setValueAtTime(entering ? 960 : 390, t);
       gain.gain.setValueAtTime(0.001, t);
       gain.gain.exponentialRampToValueAtTime(0.18, t + 0.009);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
@@ -174,24 +218,27 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
       osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(t);
       osc.stop(t + 0.125);
-      lastToneAt = Date.now();
+      nextToneTime = t + .14;
       return true;
     } catch { return false; }
   }
   function checkTarget(value) {
     if (targetAngle === null || Date.now() - last > 2500) return;
-    const gap = Math.abs(value - targetAngle);
-    if (!targetHit && gap <= 1 + 1e-9) {
+    const gap = Math.abs(Math.abs(value) - targetAngle);
+    if (!targetHit && gap <= enterBand + 1e-9) {
       targetHit = true;
-      const played = tone();
-      targetStatus('목표 도달! ' + fmt(targetAngle) + (played || audioContext?.state === 'running' ? '' : ' · 소리 다시 켜기'), true);
-    } else if (targetHit && gap >= 2 - 1e-9) resetTargetBand();
+      const played = tone(true);
+      targetStatus('목표 도달! ' + targetLabel() + (played ? '' : ' · 소리 다시 켜기'), true);
+    } else if (targetHit && gap >= exitBand - 1e-9) {
+      tone(false);
+      resetTargetBand(true);
+    }
   }
   $('targetAngle').oninput = () => stopTarget();
   $('targetBtn').onclick = async () => {
     if (targetAngle !== null) { stopTarget('알림을 껐어요.'); return; }
-    const input = $('targetAngle'), value = input.valueAsNumber;
-    if (!Number.isFinite(value) || Math.abs(value) > 180) { targetStatus('−180°부터 +180° 사이에서 입력해 주세요.'); input.focus(); return; }
+    const input = $('targetAngle'), entered = input.valueAsNumber, value = Math.abs(entered);
+    if (!Number.isFinite(value) || value > 180) { targetStatus('0°부터 180° 사이의 목표값을 입력해 주세요.'); input.focus(); return; }
     $('targetBtn').disabled = true;
     try {
       const Audio = window.AudioContext || window.webkitAudioContext;
@@ -199,7 +246,8 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
       audioContext ??= new Audio();
       if (audioContext.state !== 'running') await audioContext.resume();
       if (audioContext.state !== 'running') throw new Error('Audio unavailable');
-      if (input.valueAsNumber !== value) return;
+      if (input.valueAsNumber !== entered) return;
+      if (entered < 0) input.value = String(value);
       targetAngle = value;
       select('targetBtn', true);
       setText('targetBtn', '알림 끄기');
@@ -274,6 +322,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
     select('angleBtn', next === 'angle');
     $('levelPanel').hidden = next !== 'level';
     $('anglePanel').hidden = next !== 'angle';
+    syncView();
     setText('zeroBtn', ((next === 'level' ? levelZero !== null : angleZero[axis] !== null) ? 'ZERO 해제' : 'ZERO'));
     render(true);
   }
@@ -285,11 +334,22 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
     select('shortEdge', axis === 'x');
     $('anglePanel').classList.toggle('longMode', axis === 'y');
     $('wideHint').hidden = axis !== 'y';
+    $('layoutTools').hidden = axis !== 'y';
+    syncView();
     setText('edgeNote', axis === 'y' ? '폰의 긴 변을 잴 면에 대세요. 평소 세로 화면의 위쪽 끝이 들리면 +예요.' : '폰의 짧은 변을 잴 면에 대세요. 평소 세로 화면의 오른쪽 끝이 들리면 +예요.');
     setText('angleLabel', (angleZero[axis] === null ? '바닥 기준' : 'ZERO 기준') + (axis === 'y' ? ' · 긴 변' : ' · 짧은 변'));
     setText('zeroBtn', angleZero[axis] === null ? 'ZERO' : 'ZERO 해제');
     render(true);
   }
+  function syncView() {
+    const sideways = mode === 'angle' && axis === 'y' && wideView;
+    document.body.classList.toggle('rotateAngle', sideways);
+    document.body.classList.toggle('flipAngle', sideways && flipView);
+    select('rotateView', wideView);
+    setText('rotateView', wideView ? '가로 UI 끄기' : '가로 UI 켜기');
+  }
+  $('rotateView').onclick = () => { wideView = !wideView; syncView(); };
+  $('flipView').onclick = () => { flipView = !flipView; syncView(); };
   $('levelBtn').onclick = () => switchMode('level');
   $('angleBtn').onclick = () => switchMode('angle');
   $('longEdge').onclick = () => switchAxis('y');
