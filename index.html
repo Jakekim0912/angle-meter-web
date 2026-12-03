@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101d23">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/angle-192.png">
+<link rel="apple-touch-icon" href="./icons/angle-192.png">
 <title>Angle Meter Web</title>
 <style>
 :root{color-scheme:dark;--bg:#101d23;--panel:#182930;--line:#38525a;--fg:#eff8f5;--muted:#a9bfc2;--accent:#9ce4b3;--amber:#ffcd8d;font-family:system-ui,-apple-system,sans-serif}
@@ -51,6 +54,8 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 .tools{margin-top:10px}
 .start{display:block;width:100%;margin-top:10px;background:#9ce4b3;color:#10251a;border-color:#9ce4b3}
 #message{margin:9px 0 0;color:var(--muted);font-size:13px;min-height:1.4em}
+.installRow{border-top:1px solid var(--line);margin-top:13px;padding-top:10px}
+.installRow button{width:100%;background:transparent}
 @media(orientation:landscape) and (max-height:550px){
  body{padding:9px 14px 14px}main{max-width:620px}.tabs{margin:8px 0}.panel{padding:8px 12px}
  svg{max-height:155px}#anglePanel svg{max-height:90px}.angleValue{font-size:36px}
@@ -95,12 +100,13 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
  body.rotateAngle .targetRow button{padding:6px;font-size:12px;min-height:38px}
  body.rotateAngle .flipView{display:inline-block}
  body.rotateAngle .wideHint{display:none}
+ body.rotateAngle .installRow{display:none}
 }
 </style>
 </head>
 <body>
 <main>
-<header><h1 class="brand">ANGLE METER <span class="version">v2.4</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
+<header><h1 class="brand">ANGLE METER <span class="version">v2.5</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
 <nav class="tabs" aria-label="측정 모드">
 <button id="shortEdge" type="button" class="selected" aria-pressed="true">짧은 변</button>
 <button id="longEdge" type="button" aria-pressed="false">긴 변</button>
@@ -153,6 +159,10 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 </div>
 <button id="startBtn" type="button" class="start">센서 시작</button>
 <p id="message">방향만 돌리는 움직임은 측정하지 않아요.</p>
+<section class="installRow" id="installRow" aria-label="웹앱 설치">
+<button id="installBtn" type="button" aria-describedby="installHint">홈 화면에 앱 설치</button>
+<p id="installHint" class="note" role="status">처음엔 온라인에서 열어주세요.</p>
+</section>
 </main>
 <script>
 (() => {
@@ -448,6 +458,58 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
       }
     }
   }, 800);
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+  const row = document.getElementById('installRow');
+  const button = document.getElementById('installBtn');
+  const hint = document.getElementById('installHint');
+  let installEvent = null, installed = false, offlineReady = false;
+  const standalone = window.matchMedia('(display-mode: standalone)');
+  const readyText = () => offlineReady ? '오프라인 사용 준비 완료' : '처음엔 온라인에서 열어주세요.';
+  function syncInstall() {
+    row.hidden = standalone.matches || navigator.standalone === true;
+    button.hidden = installed;
+    hint.textContent = (installed ? '홈 화면에 설치됐어요. · ' : '') + readyText();
+  }
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    installEvent = event;
+    syncInstall();
+  });
+  window.addEventListener('appinstalled', () => {
+    installEvent = null;
+    installed = true;
+    syncInstall();
+  });
+  button.onclick = async () => {
+    if (!installEvent) {
+      hint.textContent = 'Chrome에서 이 주소를 열고 ⋮ 메뉴의 앱 설치 또는 홈 화면에 추가를 선택하세요.';
+      return;
+    }
+    const event = installEvent;
+    installEvent = null;
+    try {
+      await event.prompt();
+      const result = await event.userChoice;
+      if (result.outcome === 'accepted') { installed = true; syncInstall(); }
+      else hint.textContent = '설치를 건너뛰었어요. 다시 설치하려면 Chrome 메뉴를 열어주세요.';
+    } catch {
+      hint.textContent = '설치 창을 열지 못했어요. Chrome 메뉴에서 설치해 주세요.';
+    }
+  };
+  standalone.addEventListener?.('change', syncInstall);
+  syncInstall();
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('./service-worker.js').then(() => navigator.serviceWorker.ready).then(() => {
+      offlineReady = true;
+      if (hint.textContent === '처음엔 온라인에서 열어주세요.' || installed) syncInstall();
+    }).catch(() => {
+      if (hint.textContent === '처음엔 온라인에서 열어주세요.') hint.textContent = '오프라인 준비가 되지 않았어요. 온라인에서 새로고침해 주세요.';
+    });
+  }
 })();
 </script>
 </body>
