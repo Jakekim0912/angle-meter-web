@@ -100,7 +100,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 </head>
 <body>
 <main>
-<header><h1 class="brand">ANGLE METER <span class="version">v2.3</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
+<header><h1 class="brand">ANGLE METER <span class="version">v2.4</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
 <nav class="tabs" aria-label="측정 모드">
 <button id="shortEdge" type="button" class="selected" aria-pressed="true">짧은 변</button>
 <button id="longEdge" type="button" aria-pressed="false">긴 변</button>
@@ -173,7 +173,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
   let targetAngle = null, targetHit = false, audioContext = null;
   let nextToneTime = 0, repeatTimer = null;
   let wideView = true, flipView = false;
-  const enterBand = 1, exitBand = 1.5;
+  const targetTolerance = 0.2;
   const setText = (id, value) => { if ($(id).textContent !== value) $(id).textContent = value; };
   function status(text, good = false) {
     if ($('sensorStatus').textContent !== text) setText('sensorStatus', text);
@@ -203,7 +203,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
   function resetTargetBand(left = false) {
     stopRepeating();
     targetHit = false;
-    if (targetAngle !== null) targetStatus((left ? '범위 벗어남 · ' : '') + '목표 ' + targetLabel() + ' · 절대값 기준');
+    if (targetAngle !== null) targetStatus((left ? '범위 벗어남 · ' : '') + '목표 ' + targetLabel() + ' · 절대값 기준 ±0.2°');
   }
   function stopTarget(message = '목표 각도를 입력하고 알림 켜기를 누르세요.') {
     targetAngle = null;
@@ -234,7 +234,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
   function checkTarget(value) {
     if (targetAngle === null || document.hidden || !sensorFresh()) return;
     const gap = Math.abs(Math.abs(value) - targetAngle);
-    if (!targetHit && gap <= enterBand + 1e-9) {
+    if (!targetHit && gap <= targetTolerance + 1e-9) {
       targetHit = true;
       const played = tone(true);
       targetStatus('목표 유지 중 · ' + targetLabel() + (played ? '' : ' · 소리 다시 켜기'), true);
@@ -245,7 +245,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
         }
         tone(true);
       }, 350);
-    } else if (targetHit && gap >= exitBand - 1e-9) {
+    } else if (targetHit && gap > targetTolerance + 1e-9) {
       tone(false);
       resetTargetBand(true);
     }
@@ -321,7 +321,7 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
       $('zeroBtn').disabled = false;
       const value = incline(sample[axis]);
       const reference = angleZero[axis];
-      const displayed = Math.round((value - (reference ?? 0)) * 10) / 10;
+      const displayed = value - (reference ?? 0);
       setText('angleRead', fmt(displayed));
       setText('angleLabel', (reference === null ? '바닥 기준' : 'ZERO 기준') + (axis === 'y' ? ' · 긴 변' : ' · 짧은 변'));
       checkTarget(displayed);
