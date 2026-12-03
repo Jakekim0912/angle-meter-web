@@ -1,11 +1,12 @@
 'use strict';
 const PREFIX = 'angle-meter-web-';
-const CACHE = PREFIX + '2.5';
+const CACHE = PREFIX + '2.6';
 const BASE = new URL('./', self.location.href);
 const BASE_PAGE = BASE.href;
-const FIRST_PAGE = new URL('index.html?v=2.5', BASE).href;
+const FIRST_PAGE = new URL('index.html?v=2.6', BASE).href;
 const ASSETS = new Set([
   'manifest.webmanifest',
+  'drop-test-guide.html',
   'icons/angle-192.png',
   'icons/angle-512.png',
   'icons/angle-maskable-512.png'
@@ -15,7 +16,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     const page = await fetch(FIRST_PAGE, { cache: 'reload' });
-    if (!page.ok || !(await page.clone().text()).includes('v2.5')) {
+    if (!page.ok || !(await page.clone().text()).includes('v2.6')) {
       throw new Error('Matching Angle Meter app is not available yet.');
     }
     await cache.addAll([...ASSETS].map(url => new Request(url, { cache: 'reload' })));

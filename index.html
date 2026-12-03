@@ -56,6 +56,13 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 #message{margin:9px 0 0;color:var(--muted);font-size:13px;min-height:1.4em}
 .installRow{border-top:1px solid var(--line);margin-top:13px;padding-top:10px}
 .installRow button{width:100%;background:transparent}
+.shareRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:12px}
+.shareRow button,.guideLink{background:transparent;padding:10px 12px}
+.guideLink{display:inline-flex;align-items:center;min-height:44px;border:1px solid var(--line);border-radius:11px;color:var(--fg);text-decoration:none;font-size:14px;font-weight:680}
+.guideLink:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.shareRow .note{flex-basis:100%;margin:0}
+.shareRow .note:empty{display:none}
+.shareRow input{flex:1 1 100%;min-width:0;max-width:100%;padding:8px;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:16px}
 @media(orientation:landscape) and (max-height:550px){
  body{padding:9px 14px 14px}main{max-width:620px}.tabs{margin:8px 0}.panel{padding:8px 12px}
  svg{max-height:155px}#anglePanel svg{max-height:90px}.angleValue{font-size:36px}
@@ -101,12 +108,13 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
  body.rotateAngle .flipView{display:inline-block}
  body.rotateAngle .wideHint{display:none}
  body.rotateAngle .installRow{display:none}
+ body.rotateAngle .shareRow{grid-column:1/-1;grid-row:6;margin-top:2px}
 }
 </style>
 </head>
 <body>
 <main>
-<header><h1 class="brand">ANGLE METER <span class="version">v2.5</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
+<header><h1 class="brand">ANGLE METER <span class="version">v2.6</span></h1><span class="status" id="sensorStatus" role="status">시작 전</span></header>
 <nav class="tabs" aria-label="측정 모드">
 <button id="shortEdge" type="button" class="selected" aria-pressed="true">짧은 변</button>
 <button id="longEdge" type="button" aria-pressed="false">긴 변</button>
@@ -163,6 +171,12 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
 <button id="installBtn" type="button" aria-describedby="installHint">홈 화면에 앱 설치</button>
 <p id="installHint" class="note" role="status">처음엔 온라인에서 열어주세요.</p>
 </section>
+<footer class="shareRow">
+  <button id="shareBtn" type="button">링크 공유</button>
+  <a class="guideLink" href="./drop-test-guide.html">낙하 시험 가이드</a>
+  <span id="shareHint" class="note" role="status"></span>
+  <input id="shareLink" type="url" aria-label="공유할 각도기 주소" readonly hidden>
+</footer>
 </main>
 <script>
 (() => {
@@ -510,6 +524,42 @@ svg{display:block;width:min(100%,270px);height:auto;margin:0 auto}
       if (hint.textContent === '처음엔 온라인에서 열어주세요.') hint.textContent = '오프라인 준비가 되지 않았어요. 온라인에서 새로고침해 주세요.';
     });
   }
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+  const url = 'https://jakekim0912.github.io/angle-meter-web/';
+  const button = document.getElementById('shareBtn');
+  const hint = document.getElementById('shareHint');
+  const link = document.getElementById('shareLink');
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    hint.textContent = '';
+    link.hidden = true;
+    try {
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: '각도기', url });
+          return;
+        } catch (error) {
+          if (error?.name === 'AbortError') return;
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        hint.textContent = '링크를 복사했어요.';
+      } catch {
+        link.value = url;
+        link.hidden = false;
+        hint.textContent = '주소를 길게 눌러 복사해 주세요.';
+        link.focus();
+        link.select();
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
 })();
 </script>
 </body>
